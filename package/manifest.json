@@ -1,0 +1,10 @@
+{
+    "name": "EchoMimic",
+    "version_number": "0.1.1",
+    "website_url": "https://github.com/furkansariboga/EchoMimic",
+    "description": "A fake teammate that looks like one of you, talks in your friend's copied voice, answers you, and then opens up into one of five monsters. Everybody needs it. The first time you host, it downloads the speech model (2 GB).",
+    "dependencies": [
+        "BepInEx-BepInExPack-5.4.2305",
+        "Zehs-REPOLib-4.5.3"
+    ]
+}

@@ -1,0 +1,82 @@
+{
+ "models": [
+  {
+   "path": "chatterbox-v3/tokenizer.json",
+   "url": "https://huggingface.co/Masterx/chatterbox-multilingual-v3-ONNX/resolve/19b94afe41de738624b2f3afc75b4cd56221fbeb/tokenizer.json",
+   "size": 72765,
+   "sha256": "8763bb615f5e0ad49fbb53b65d371e37961f64bb0a55b96c0205f4a59ba5be13"
+  },
+  {
+   "path": "chatterbox-v3/onnx/speech_encoder.onnx",
+   "url": "https://huggingface.co/Masterx/chatterbox-multilingual-v3-ONNX/resolve/19b94afe41de738624b2f3afc75b4cd56221fbeb/onnx/speech_encoder.onnx",
+   "size": 1204600,
+   "sha256": "012a9583c0a9560afa11307b585f1e799fca0e1701bdae53fa34766da78f8eae"
+  },
+  {
+   "path": "chatterbox-v3/onnx/speech_encoder.onnx_data",
+   "url": "https://huggingface.co/Masterx/chatterbox-multilingual-v3-ONNX/resolve/19b94afe41de738624b2f3afc75b4cd56221fbeb/onnx/speech_encoder.onnx_data",
+   "size": 591274880,
+   "sha256": "f1f663a1a03aa885f8f0fcaa730dd8dfbce8caad514093b13c9682a4a2842990"
+  },
+  {
+   "path": "chatterbox-v3/onnx/embed_tokens.onnx",
+   "url": "https://huggingface.co/Masterx/chatterbox-multilingual-v3-ONNX/resolve/19b94afe41de738624b2f3afc75b4cd56221fbeb/onnx/embed_tokens.onnx",
+   "size": 17616,
+   "sha256": "c8dd692ee8dfc9099baf39c8074e9bcc0a760e8c25ae1cac4a8c62c7cf4536bc"
+  },
+  {
+   "path": "chatterbox-v3/onnx/embed_tokens.onnx_data",
+   "url": "https://huggingface.co/Masterx/chatterbox-multilingual-v3-ONNX/resolve/19b94afe41de738624b2f3afc75b4cd56221fbeb/onnx/embed_tokens.onnx_data",
+   "size": 68808704,
+   "sha256": "d263116bec8ae582953c99bdffa9ecd53914d1ae2732da8455e361ed5baa2a9a"
+  },
+  {
+   "path": "chatterbox-v3/onnx/language_model_q4.onnx",
+   "url": "https://huggingface.co/Masterx/chatterbox-multilingual-v3-ONNX/resolve/19b94afe41de738624b2f3afc75b4cd56221fbeb/onnx/language_model_q4.onnx",
+   "size": 228633,
+   "sha256": "91846c24706116f87b39aac5b13aa1a67243b6f973bc433327d143b8eff9fde6"
+  },
+  {
+   "path": "chatterbox-v3/onnx/language_model_q4.onnx_data",
+   "url": "https://huggingface.co/Masterx/chatterbox-multilingual-v3-ONNX/resolve/19b94afe41de738624b2f3afc75b4cd56221fbeb/onnx/language_model_q4.onnx_data",
+   "size": 353621248,
+   "sha256": "621a963492f871ccc841592c6ca117bf88dbea4c0c25d61be4391197c8b878b0"
+  },
+  {
+   "path": "chatterbox-v3/onnx/conditional_decoder.onnx",
+   "url": "https://huggingface.co/Masterx/chatterbox-multilingual-v3-ONNX/resolve/19b94afe41de738624b2f3afc75b4cd56221fbeb/onnx/conditional_decoder.onnx",
+   "size": 6371670,
+   "sha256": "f494d8fed14f269e969a58ccbd627cdfb5eb889d0816c7fde09621fdcb160128"
+  },
+  {
+   "path": "chatterbox-v3/onnx/conditional_decoder.onnx_data",
+   "url": "https://huggingface.co/Masterx/chatterbox-multilingual-v3-ONNX/resolve/19b94afe41de738624b2f3afc75b4cd56221fbeb/onnx/conditional_decoder.onnx_data",
+   "size": 533970816,
+   "sha256": "f41f149c1a30c273133739e873294e28dbc3c4ae6376b0a501e9cd21de286835"
+  },
+  {
+   "path": "whisper-small/config.json",
+   "url": "https://huggingface.co/Systran/faster-whisper-small/resolve/536b0662742c02347bc0e980a01041f333bce120/config.json",
+   "size": 2370,
+   "sha256": "b55496ac7940a7ae47d2c01eab40edfd8701feec1229d9cce3b40014383fb828"
+  },
+  {
+   "path": "whisper-small/model.bin",
+   "url": "https://huggingface.co/Systran/faster-whisper-small/resolve/536b0662742c02347bc0e980a01041f333bce120/model.bin",
+   "size": 483546902,
+   "sha256": "3e305921506d8872816023e4c273e75d2419fb89b24da97b4fe7bce14170d671"
+  },
+  {
+   "path": "whisper-small/tokenizer.json",
+   "url": "https://huggingface.co/Systran/faster-whisper-small/resolve/536b0662742c02347bc0e980a01041f333bce120/tokenizer.json",
+   "size": 2203239,
+   "sha256": "fb7b63191e9bb045082c79fd742a3106a12c99513ab30df4a0d47fa6cb6fd0ab"
+  },
+  {
+   "path": "whisper-small/vocabulary.txt",
+   "url": "https://huggingface.co/Systran/faster-whisper-small/resolve/536b0662742c02347bc0e980a01041f333bce120/vocabulary.txt",
+   "size": 459861,
+   "sha256": "34ce3fe1c5041027b3f8d42912270993f986dbc4bb34cf27f951e34a1e453913"
+  }
+ ]
+}
