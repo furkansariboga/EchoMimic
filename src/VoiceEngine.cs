@@ -153,7 +153,7 @@ namespace EchoMimic
                 lock (_starting)
                 _link = OnMac
                     ? Mac.Start(Plugin.Folder, python, models, check ? checker : null, Plugin.CpuThreads.Value, false, Received, Ended)
-                    : VoiceLink.Windows(python, $"-I \"{script}\" --models \"{models}\" --threads {Plugin.CpuThreads.Value} --device {(Plugin.UseGpu.Value ? "auto" : "cpu")}" +
+                    : VoiceLink.Windows(python, $"-I -B \"{script}\" --models \"{models}\" --threads {Plugin.CpuThreads.Value} --device {(Plugin.UseGpu.Value ? "auto" : "cpu")}" +
                         (check ? $" --checker \"{checker}\"" : ""), Plugin.Folder, Received, Ended);
                 Plugin.Log.LogInfo("Voice model is starting.");
             }

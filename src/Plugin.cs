@@ -7,7 +7,8 @@ using UnityEngine;
 
 namespace EchoMimic
 {
-    [BepInPlugin(Guid, "EchoMimic", "0.1.1")]
+    [BepInPlugin(Guid, "EchoMimic", "0.2.0")]
+    [BepInIncompatibility("asilfurkan.BorrowMimic"), BepInIncompatibility("asilfurkan.BorrowMimicWhisper")]
     [BepInDependency("REPOLib")]
     public class Plugin : BaseUnityPlugin
     {

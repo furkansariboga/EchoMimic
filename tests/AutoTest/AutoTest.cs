@@ -27,6 +27,7 @@ namespace EchoMimic.AutoTest
             foreach (var name in new[] { "SaveFileCreate", "SaveFileSave", "SaveGame", "SaveFileDelete" })
                 harmony.Patch(AccessTools.Method(typeof(StatsManager), name), prefix: skip);
             harmony.Patch(AccessTools.Method(typeof(MetaManager), "Save"), prefix: skip);
+            harmony.Patch(AccessTools.Method(typeof(HurtCollider), "EnemyHurt"), prefix: new HarmonyMethod(typeof(AutoTest), nameof(Hits)));
             harmony.Patch(AccessTools.Method(typeof(EnemyHealth), "Hurt"), prefix: new HarmonyMethod(typeof(AutoTest), nameof(Hurts)));
             _shots = Environment.GetEnvironmentVariable("ECHO_TEST_SHOTS");
             var host = new GameObject("AutoTest") { hideFlags = HideFlags.HideAndDontSave };
@@ -36,9 +37,12 @@ namespace EchoMimic.AutoTest
 
         private static bool Skip() => false;
 
+        private static string _hitBy = "";
+        private static void Hits(HurtCollider __instance, Enemy _enemy) => _hitBy = !__instance.enemyHost ? "nobody's " + __instance.name : __instance.enemyHost == _enemy ? "itself" : "another " + __instance.enemyHost.EnemyParent.enemyName;
+
         private static void Hurts(EnemyHealth __instance, int _damage)
         {
-            if (__instance.GetComponent("Mimic")) Debug.Log($"TEST hurt {_damage} of {__instance.healthCurrent} at {__instance.transform.position}, body {__instance.GetComponent<Enemy>().Rigidbody.transform.position} by " +
+            if (__instance.GetComponent("Mimic")) Debug.Log($"TEST hurt {_damage} of {__instance.healthCurrent} at {__instance.transform.position}, body {__instance.GetComponent<Enemy>().Rigidbody.transform.position}, last blow of {_hitBy}, by " +
                 string.Join(" < ", new System.Diagnostics.StackTrace().GetFrames().Skip(2).Take(4).Select(f => f.GetMethod().DeclaringType?.Name + "." + f.GetMethod().Name)));
         }
 
@@ -198,7 +202,7 @@ namespace EchoMimic.AutoTest
                 var kind = AccessTools.TypeByName("EchoMimic.MimicEnemy");
                 var only = (BepInEx.Configuration.ConfigEntry<string>)AccessTools.Field(AccessTools.TypeByName("EchoMimic.Plugin"), "OnlyForm").GetValue(null);
                 string shots = Environment.GetEnvironmentVariable("ECHO_TEST_SHOTS") ?? "";
-                foreach (var name in (string[])AccessTools.Property(kind, "Forms").GetValue(null))
+                foreach (var name in ((string[])AccessTools.Property(kind, "Forms").GetValue(null)).Where(f => string.IsNullOrEmpty(Environment.GetEnvironmentVariable("ECHO_TEST_FORMS")) || Environment.GetEnvironmentVariable("ECHO_TEST_FORMS").Contains(f)))
                 {
                     if (parent) { parent.GetComponentInChildren<Enemy>(true).EnemyParent.Despawn(); Destroy(parent.gameObject); }
                     yield return new WaitForSecondsRealtime(1f);
@@ -210,6 +214,8 @@ namespace EchoMimic.AutoTest
                     yield return new WaitForSecondsRealtime(1f);
                     // Without a free place the game takes it away again and tries later.
                     for (float since = Time.time; Time.time < since + 2f;) { if (!parent.Spawned || parent.GetComponentInChildren<Enemy>(true).CurrentState == EnemyState.Despawn) since = Time.time; yield return null; }
+                    // The level has a mimic and other enemies of its own, and they hit each other.
+                    foreach (var other in EnemyDirector.instance.enemiesSpawned) if (other && other != parent && other.Spawned) other.Despawn();
                     var body = parent.GetComponentInChildren(kind, true);
                     var enemy = parent.GetComponentInChildren<Enemy>(true);
                     var t = Traverse.Create(body);
@@ -344,15 +350,19 @@ namespace EchoMimic.AutoTest
                     };
                     put();
                     parent = REPOLib.Modules.Enemies.SpawnEnemy(setup, place, Quaternion.identity).First();
-                    yield return new WaitUntil(() => parent.Spawned); // the game hides a new enemy for up to five seconds
-                    yield return new WaitForSecondsRealtime(1f);
+                    // The game hides a new enemy for up to five seconds, and takes it away again when it finds no free place.
+                    float limit = Time.realtimeSinceStartup + 90f;
+                    for (float since = Time.time; Time.time < since + 2f && Time.realtimeSinceStartup < limit;) { put(); if (!parent.Spawned || parent.GetComponentInChildren<Enemy>(true).CurrentState == EnemyState.Despawn) since = Time.time; yield return null; }
+                    foreach (var other in EnemyDirector.instance.enemiesSpawned) if (other && other != parent && other.Spawned) other.Despawn();
                     var body = parent.GetComponentInChildren(kind, true);
                     var t = Traverse.Create(body);
                     Func<string> now = () => t.Property("Now").GetValue().ToString();
                     player.playerHealth.godMode = true;
                     t.Method("SetTarget", player).GetValue();
                     t.Method("BeginReveal").GetValue();
-                    while (now() == "Reveal" || now() == "Calm") { put(); yield return null; }
+                    limit = Time.realtimeSinceStartup + 40f;
+                    while ((now() == "Reveal" || now() == "Calm") && Time.realtimeSinceStartup < limit) { put(); yield return null; }
+                    if (now() != "Hunt" && now() != "Attack") { Log.LogError($"TEST FAIL {name}: not there for the dodge test, {now()}, spawned {parent.Spawned}"); continue; }
                     var enter = AccessTools.Method(kind, "Enter");
                     var attack = Enum.Parse(AccessTools.Inner(kind, "State"), "Attack");
                     foreach (var way in new[] { "stands", "walks around", "runs around", "walks away", "runs away" }.Where(w => string.IsNullOrEmpty(Environment.GetEnvironmentVariable("ECHO_TEST_WAYS")) || Environment.GetEnvironmentVariable("ECHO_TEST_WAYS").Split(',').Contains(w)))
@@ -412,6 +422,8 @@ namespace EchoMimic.AutoTest
                                 if (way == "walks away" && gone > 0.6f) away = Mathf.Min(away + walk * Time.deltaTime, far - 0.4f);
                                 if (way == "runs away" && gone > react) away = Mathf.Min(away + run * Time.deltaTime, far - 0.4f);
                                 put();
+                                if (Environment.GetEnvironmentVariable("ECHO_TEST_TRACE") != null && (int)(gone * 5f) != (int)((gone - Time.deltaTime) * 5f))
+                                    Log.LogInfo($"TEST trace {gone:0.0}: body {body.transform.position} agent {parent.GetComponentInChildren<Enemy>(true).NavMeshAgent.transform.position} player {player.transform.position} control {control.transform.position} tumbling {player.isTumbling} faces {body.transform.eulerAngles.y:0} wanted {angle:0}");
                                 if (gone < 1f) near = Vector3.Distance(body.transform.position, player.transform.position);
                                 if (gone > 1f && gone < 1.7f) off = Mathf.Max(off, Mathf.Abs(Mathf.DeltaAngle(angle, body.transform.eulerAngles.y)));
                                 if (player.playerHealth.health < 100) { taken += 100 - player.playerHealth.health; player.playerHealth.health = 100; }

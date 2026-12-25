@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.0
+
+- Eight new monsters: Glove, Gyre, Brood, Sump, Knell, Peel, Tallow and Nestling.
+- A mimic that crouches stands up before it changes, so no part of it is missing.
+- EchoMimic is published on GitHub only. The README has the steps to install it by hand.
+
 ## 0.1.1
 
 - The monsters go on imitating after the change: they call after you, look for you and call for help in the stolen voice.

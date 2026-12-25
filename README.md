@@ -6,14 +6,14 @@ Then the teammate opens up into one of several monsters and hunts you.
 
 ![Choir, a heap of everyone it has copied](https://raw.githubusercontent.com/furkansariboga/EchoMimic/main/media/choir.jpg)
 
-[Watch the trailer](https://github.com/furkansariboga/EchoMimic/releases/latest/download/EchoMimic-trailer.mp4) (75 seconds, recorded in the game; the voices are copies of speakers from the FLEURS data set, Google, CC BY 4.0)
+[Watch the trailer](https://github.com/furkansariboga/EchoMimic/releases/latest/download/EchoMimic-trailer.mp4) (75 seconds, recorded in the game with the first five monsters; the voices are copies of speakers from the FLEURS data set, Google, CC BY 4.0)
 
-**Status: early version (0.1.1).** It was tested on one computer in the real game, with stand-in players and recorded voices.
+**Status: early version (0.2.0).** It was tested on one computer in the real game, with stand-in players and recorded voices.
 Not tested yet: a match between several computers, a live microphone, and a Mac. Please report what goes wrong.
 
 ## The monsters
 
-Each mimic becomes one of these by chance. All five are original work.
+Each mimic becomes one of these by chance. All thirteen are original work.
 
 | Monster | What it does |
 |---|---|
@@ -22,8 +22,24 @@ Each mimic becomes one of these by chance. All five are original work.
 | **Snapjaw** | Splits into one large mouth and bites. |
 | **Lure** | Climbs out of the open head and keeps the empty teammate on its tail as bait. |
 | **Choir** | A heap of everyone it has copied, walking on six hands. |
+| **Glove** | The teammate was a finger puppet. A huge hand walks on its fingertips below it. |
+| **Gyre** | The spine grows into a wheel that rolls around the teammate's head. |
+| **Brood** | A hollow shell, carried by small creatures that rebuild the teammate wrongly. |
+| **Sump** | The teammate leaks and sinks, and something without legs stands up out of the pool. |
+| **Knell** | A bell of bone and skin on three thin legs. The teammate hangs inside and is the clapper. |
+| **Peel** | The smile goes all the way round and down, until the body is one long spring. |
+| **Tallow** | Burns down like a candle, very slowly, and still talks. |
+| **Nestling** | Opens like a nesting doll. There is one more inside, and one more. |
 
 ![Harrow stands up in front of a player](https://raw.githubusercontent.com/furkansariboga/EchoMimic/main/media/harrow.jpg)
+
+![Knell, a bell with the teammate inside](https://raw.githubusercontent.com/furkansariboga/EchoMimic/main/media/knell.jpg)
+
+![Tallow, burnt down like a candle](https://raw.githubusercontent.com/furkansariboga/EchoMimic/main/media/tallow.jpg)
+
+![Gyre, a wheel around the teammate's head](https://raw.githubusercontent.com/furkansariboga/EchoMimic/main/media/gyre.jpg)
+
+![Nestling, one inside the other](https://raw.githubusercontent.com/furkansariboga/EchoMimic/main/media/nestling.jpg)
 
 ![Lure climbs out of a teammate, rendered outside the game](https://raw.githubusercontent.com/furkansariboga/EchoMimic/main/media/lure.jpg)
 
@@ -69,18 +85,37 @@ Each mimic becomes one of these by chance. All five are original work.
 
 ## Install
 
-1. **Everybody in the room** installs EchoMimic with a mod manager. It brings BepInExPack and [REPOLib](https://thunderstore.io/c/repo/p/Zehs/REPOLib/) along. All players need the same version.
-2. Start the game. The first time, a question in the main menu asks whether the mimic may imitate your voice.
+EchoMimic is published here on GitHub only. **You want the easy way?** Take [BorrowMimic](https://thunderstore.io/c/repo/p/asilfurkan/BorrowMimic/) from Thunderstore:
+the same monsters and the same fake teammate, but it repeats what your friends really said instead of copying their voices. It installs with one click and downloads nothing.
+Use one of the two mods, not both.
 
-That is all. **The first time you host, the mod downloads the speech models by itself: 2 GB from huggingface.co.** A small line in the corner shows
+**Everybody in the room** needs EchoMimic, in the same version.
+
+With a mod manager (r2modman or Thunderstore Mod Manager):
+
+1. Choose the game R.E.P.O. and a profile. In *Online*, install **BepInExPack** (by BepInEx) and [**REPOLib**](https://thunderstore.io/c/repo/p/Zehs/REPOLib/) (by Zehs).
+2. Download `asilfurkan-EchoMimic-0.2.0.zip` from the [releases page](https://github.com/furkansariboga/EchoMimic/releases/latest). Do not unpack it.
+3. *Settings > Import local mod*, select the zip, then *Import local mod* again.
+4. Press *Start modded*. The first time, a question in the main menu asks whether the mimic may imitate your voice.
+
+Without a mod manager:
+
+1. Install [BepInExPack](https://thunderstore.io/c/repo/p/BepInEx/BepInExPack/) and [REPOLib](https://thunderstore.io/c/repo/p/Zehs/REPOLib/) as their pages describe.
+2. Unpack the zip. Make a folder `BepInEx/plugins/EchoMimic` in the game's folder and copy everything from the zip's `plugins` folder into it, so that
+   `BepInEx/plugins/EchoMimic/EchoMimic.dll` exists.
+3. Start the game.
+
+To update, do the same with the new zip. To remove the mod, uninstall it (or delete that folder) and delete `%LOCALAPPDATA%\EchoMimic`.
+
+**The first time you host, the mod downloads the speech models by itself: 2 GB from huggingface.co.** A small line in the corner shows
 how far it is. You can play meanwhile; until it is done, the mimic only repeats short real phrases. A download that is cut off goes on by itself.
 Players who only join download nothing. The models are data files, checked against fixed checksums, and are kept in `%LOCALAPPDATA%\EchoMimic`.
 Every program the mod runs is inside the package: the two `runtime-…` files hold the voice program (Python and its libraries) for Windows and for Macs, and the host's game unpacks the right one into the same folder. `DownloadModels = false` turns the download off.
 
 The host needs Windows 10 or 11 (64-bit) or a Mac (see below), 3 GB of free disk space and about 2.5 GB of free memory while playing.
 
-**NVIDIA graphics card (optional).** The voice program uses the processor. To let the card help, download the zip from the
-[GitHub page](https://github.com/furkansariboga/EchoMimic/releases), unpack it and double-click `voice/Set up voice.cmd`. It installs its own copy into
+**NVIDIA graphics card (optional).** The voice program uses the processor. To let the card help, download `EchoMimic-full-0.2.0.zip` from the
+[releases page](https://github.com/furkansariboga/EchoMimic/releases/latest), unpack it and double-click `voice/Set up voice.cmd`. It installs its own copy into
 `%LOCALAPPDATA%\EchoMimic` (about 4 GB), which the mod then prefers. Delete that folder to remove it.
 
 Settings are in `BepInEx/config/asilfurkan.EchoMimic.cfg`. `LevelChance` (100 %) decides how often a level has a mimic.
@@ -89,7 +124,7 @@ Settings are in `BepInEx/config/asilfurkan.EchoMimic.cfg`. `LevelChance` (100 %)
 
 A Mac can join and host. Needs CrossOver 26 and, to host, macOS 14 or newer.
 
-1. Install EchoMimic with r2modman inside the CrossOver bottle, as on Windows. It is the same package.
+1. Install EchoMimic with r2modman inside the CrossOver bottle, with the steps for Windows above. It is the same zip.
 2. In CrossOver select the bottle, open *Wine Configuration*, tab *Libraries*, type `winhttp`, press *Add*, then *Apply*. Without this the game starts without any mods.
 3. *System Settings > Privacy & Security > Microphone*: allow CrossOver.
 4. Start the game. The first time you host, it sets up the voices by itself, as on Windows.
