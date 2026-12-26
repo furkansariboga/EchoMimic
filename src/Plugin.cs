@@ -7,7 +7,7 @@ using UnityEngine;
 
 namespace EchoMimic
 {
-    [BepInPlugin(Guid, "EchoMimic", "0.2.0")]
+    [BepInPlugin(Guid, "EchoMimic", "0.3.0")]
     [BepInIncompatibility("asilfurkan.BorrowMimic"), BepInIncompatibility("asilfurkan.BorrowMimicWhisper")]
     [BepInDependency("REPOLib")]
     public class Plugin : BaseUnityPlugin
@@ -19,7 +19,10 @@ namespace EchoMimic
 
         internal static ConfigEntry<bool> ShareMyVoice;
         internal static ConfigEntry<bool> NoticeAnswered;
-        internal static ConfigEntry<int> LevelChance;
+        internal static ConfigEntry<bool> FirstLevel;
+        internal static ConfigEntry<int> SpawnRate;
+        internal static ConfigEntry<int> MonsterDamage;
+        internal static ConfigEntry<int> TruckChance;
         internal static ConfigEntry<int> Health;
         internal static ConfigEntry<string> OnlyForm;
         internal static ConfigEntry<float> TransformAfter;
@@ -42,7 +45,10 @@ namespace EchoMimic
             ShareMyVoice = Config.Bind("Privacy", "ShareMyVoice", true,
                 "Lets the mimic imitate YOUR voice. A sample of about 10 seconds and short phrases you say during the match are sent to the players in your room, kept in memory only and dropped when the session ends. Turn off to opt out.");
             NoticeAnswered = Config.Bind("Privacy", "NoticeAnswered", false, "The question in the main menu was answered. Your voice is not used before that. Set to false to see the question again.");
-            LevelChance = Config.Bind("Mimic", "LevelChance", 100, new ConfigDescription("Chance in percent that one of the big enemies of a level is a mimic. 0: only when the game picks it by itself. The host's setting counts.", new AcceptableValueRange<int>(0, 100)));
+            FirstLevel = Config.Bind("Mimic", "FirstLevel", true, "The first level of a run always has a mimic. On later levels the game draws it like any other big monster. Off: it is drawn on the first level, too. The host's setting counts.");
+            SpawnRate = Config.Bind("Mimic", "SpawnRate", 100, new ConfigDescription("How often a mimic comes, in percent of the chance of any other big monster. 0: never, 200: twice as often. The first level has its own setting. The host's setting counts.", new AcceptableValueRange<int>(0, 300)));
+            MonsterDamage = Config.Bind("Mimic", "MonsterDamage", 100, new ConfigDescription("Damage of the monster to players, in percent. The host's setting counts for everybody.", new AcceptableValueRange<int>(0, 300)));
+            TruckChance = Config.Bind("Mimic", "TruckChance", 10, new ConfigDescription("Chance in percent that a disguised mimic waits at the truck when everything is collected. Decided once for each mimic in a level. The host's setting counts.", new AcceptableValueRange<int>(0, 100)));
             Health = Config.Bind("Mimic", "Health", 350, new ConfigDescription("Health of the mimic. The host's setting counts.", new AcceptableValueRange<int>(50, 2000)));
             OnlyForm = Config.Bind("Mimic", "OnlyForm", "random", "random: every mimic becomes one of its monsters by chance. Or the name of one file in the 'forms' folder, such as harrow. The host's setting counts.");
             TransformAfter = Config.Bind("Mimic", "TransformAfter", 20f, new ConfigDescription("Seconds without a break the mimic stays next to players before it begins to transform. Its voice breaks up for some seconds first. The host's setting counts.", new AcceptableValueRange<float>(5f, 300f)));
@@ -62,7 +68,7 @@ namespace EchoMimic
             harmony.PatchAll(typeof(WorldEvents));
             MimicEnemy.FindForms();
             if (MimicEnemy.Forms.Length == 0) Log.LogError("The 'forms' folder next to the mod is missing. EchoMimic adds no enemy.");
-            else harmony.PatchAll(typeof(EnemyBuilder));
+            else { harmony.PatchAll(typeof(EnemyBuilder)); harmony.PatchAll(typeof(Blows)); harmony.PatchAll(typeof(Orbs)); }
 
             var host = new GameObject("EchoMimic") { hideFlags = HideFlags.HideAndDontSave };
             DontDestroyOnLoad(host);

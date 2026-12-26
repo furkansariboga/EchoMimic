@@ -131,6 +131,7 @@ namespace EchoMimic
                 _talking = false;
             }
             while (Finished.TryDequeue(out _)) { }
+            _mimicVoice.Clear();
             _best.Clear();
             _heard = 0f;
             _samplesSent = 0;
@@ -155,6 +156,7 @@ namespace EchoMimic
             var me = PlayerAvatar.instance;
             if (!me || string.IsNullOrEmpty(me.steamID)) return;
             Moment.WatchHealth(me);
+            Listen(me);
             CloseWhenSilent();
             bool talking = _enabled && _talking && !me.isDisabled;
             // The host forgets after 8 seconds, so a long story needs a reminder.
@@ -167,12 +169,37 @@ namespace EchoMimic
             if (Finished.TryDequeue(out var take) && allowed) Consider(me, take);
         }
 
+        // When a mimic could be heard here. Without headphones the microphone picks it up, and its phrase would come back as a new one of this player.
+        private readonly List<Vector2> _mimicVoice = new List<Vector2>();
+
+        private void Listen(PlayerAvatar me)
+        {
+            if (!Mimic.AnyVoiceNear(me.transform.position, 25f)) return;
+            int last = _mimicVoice.Count - 1;
+            if (last >= 0 && Time.time - _mimicVoice[last].y < 0.3f) _mimicVoice[last] = new Vector2(_mimicVoice[last].x, Time.time);
+            else _mimicVoice.Add(new Vector2(Time.time, Time.time));
+            if (_mimicVoice.Count > 20) _mimicVoice.RemoveAt(0);
+        }
+
+        /// <summary>How much of this phrase a mimic was talking, 0 to 1. The microphone is up to 0.4 seconds late.</summary>
+        private float Echo(float from, float to)
+        {
+            float both = 0f;
+            foreach (var voice in _mimicVoice) both += Mathf.Max(0f, Mathf.Min(to, voice.y + 0.4f) - Mathf.Max(from, voice.x));
+            return Mathf.Clamp01(both / Mathf.Max(0.1f, to - from));
+        }
+
         private void Consider(PlayerAvatar me, Take take)
         {
             var pcm = Audio.Resample(take.Data, take.Rate);
             float score = Audio.Quality(pcm);
 
-            if (_samplesSent < 2 && take.Speech >= 0.8f)
+            // Somebody else's copied voice must not become part of this player's, and a mimic must not answer itself.
+            float echo = Echo(Time.time - (float)take.Data.Count / take.Rate, Time.time);
+            if (echo > 0.8f) { Plugin.Log.LogDebug("Phrase dropped: it may be a mimic from the loudspeakers"); return; }
+            bool clean = echo <= 0.33f;
+
+            if (clean && _samplesSent < 2 && take.Speech >= 0.8f)
             {
                 _heard += take.Speech;
                 _best.Add(new Rated { Pcm = pcm, Score = score });
@@ -185,7 +212,7 @@ namespace EchoMimic
 
             // A complete, short and clean phrase can be repeated later. Dead players talk about other things.
             if (me.isDisabled || !SemiFunc.RunIsLevel()) return;
-            bool keep = take.Whole && take.Speech <= 3.5f && score >= 12f && Time.time >= _nextPhrase;
+            bool keep = clean && take.Whole && take.Speech <= 3.5f && score >= 12f && Time.time >= _nextPhrase;
             if (keep) _nextPhrase = Time.time + PhraseInterval;
             else if (!Mimic.DisguisedNear(me.transform.position, 10f)) return;
             // The end of a long sentence says the most about the answer it expects.

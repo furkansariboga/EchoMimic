@@ -8,7 +8,7 @@ Then the teammate opens up into one of several monsters and hunts you.
 
 [Watch the trailer](https://github.com/furkansariboga/EchoMimic/releases/latest/download/EchoMimic-trailer.mp4) (75 seconds, recorded in the game with the first five monsters; the voices are copies of speakers from the FLEURS data set, Google, CC BY 4.0)
 
-**Status: early version (0.2.0).** It was tested on one computer in the real game, with stand-in players and recorded voices.
+**Status: early version (0.3.0).** It was tested on one computer in the real game, with stand-in players and recorded voices.
 Not tested yet: a match between several computers, a live microphone, and a Mac. Please report what goes wrong.
 
 ## The monsters
@@ -50,6 +50,13 @@ Each mimic becomes one of these by chance. All thirteen are original work.
 - **Disguise.** Until it changes, every PC shows a copy of a player in its place.
 - **Whose look.** It copies a player who is far away or dead. If that player comes close, it walks off and takes another
   look when nobody can see it.
+- **Groups.** The first time a mimic sees two players next to each other, it runs away. After that it comes back and no longer minds the others:
+  it also attacks when you are together. It comes back with the look and the voice of one of the two it ran from.
+- **Finding out.** Hit somebody you do not trust with a weapon, a shot or a thrown object. A mimic drops its disguise at once, without the usual warning.
+  Something of medium or heavy weight also knocks it down for a moment, in disguise and as a monster.
+  What a hit does to a real friend is up to the game: the mod does not change it.
+- **At the truck.** Rarely (`TruckChance`, 10 %) a disguised mimic waits at the truck when everything is collected, as if it wanted to go home, too.
+- **Orbs.** A dead mimic was a monster and a robot, so it leaves two of the game's orbs: that of a medium monster and that of a small one.
 - **Acting.** While disguised it keeps a player company, carries light valuables, jumps, rarely crouches, now and then crawls under a table, hides from monsters and
   switches its flashlight. It asks one player to come along, waits for them, or goes ahead and calls. It transforms
   after 20 seconds next to a player (`TransformAfter`), or sooner when somebody comes alone to its call for help. These are fixed rules, with no language model.
@@ -63,7 +70,8 @@ Each mimic becomes one of these by chance. All thirteen are original work.
 - **Language.** The host recognizes the language each player speaks. The mimic talks to every player in their own language,
   Turkish or English, in the copied voice.
 - **Calling unseen.** Now and then it hides behind a wall or a door, or beyond the fog, with its light off, and calls in the
-  copied voice. If somebody sees it, it slips further away. It attacks only when one player comes to the voice alone.
+  copied voice. If somebody sees it, it slips further away. It attacks when one player comes to the voice alone,
+  or anybody after it has run from a group once.
 - **Wrong way.** When two players are far apart, it tells each of them, in the other one's voice, to meet somewhere the
   other one is not: at the truck, or in the farthest room.
 - **Joining in.** When players near it talk to each other, it drops a short remark now and then and leaves their questions
@@ -94,7 +102,7 @@ Use one of the two mods, not both.
 With a mod manager (r2modman or Thunderstore Mod Manager):
 
 1. Choose the game R.E.P.O. and a profile. In *Online*, install **BepInExPack** (by BepInEx) and [**REPOLib**](https://thunderstore.io/c/repo/p/Zehs/REPOLib/) (by Zehs).
-2. Download `asilfurkan-EchoMimic-0.2.0.zip` from the [releases page](https://github.com/furkansariboga/EchoMimic/releases/latest). Do not unpack it.
+2. Download `asilfurkan-EchoMimic-0.3.0.zip` from the [releases page](https://github.com/furkansariboga/EchoMimic/releases/latest). Do not unpack it.
 3. *Settings > Import local mod*, select the zip, then *Import local mod* again.
 4. Press *Start modded*. The first time, a question in the main menu asks whether the mimic may imitate your voice.
 
@@ -114,11 +122,22 @@ Every program the mod runs is inside the package: the two `runtime-…` files ho
 
 The host needs Windows 10 or 11 (64-bit) or a Mac (see below), 3 GB of free disk space and about 2.5 GB of free memory while playing.
 
-**NVIDIA graphics card (optional).** The voice program uses the processor. To let the card help, download `EchoMimic-full-0.2.0.zip` from the
+**NVIDIA graphics card (optional).** The voice program uses the processor. To let the card help, download `EchoMimic-full-0.3.0.zip` from the
 [releases page](https://github.com/furkansariboga/EchoMimic/releases/latest), unpack it and double-click `voice/Set up voice.cmd`. It installs its own copy into
 `%LOCALAPPDATA%\EchoMimic` (about 4 GB), which the mod then prefers. Delete that folder to remove it.
 
-Settings are in `BepInEx/config/asilfurkan.EchoMimic.cfg`. `LevelChance` (100 %) decides how often a level has a mimic.
+Settings are in `BepInEx/config/asilfurkan.EchoMimic.cfg`. The host's values count for the whole room. The most important ones:
+
+| Setting | Default | What it does |
+|---|---|---|
+| `FirstLevel` | on | The first level of a run always has a mimic. |
+| `SpawnRate` | 100 % | How often a mimic comes otherwise, compared with any other big monster. It does not matter which of the thirteen it will become. |
+| `TruckChance` | 10 % | How often a disguised mimic waits at the truck at the end of a level. |
+| `MonsterDamage` | 100 % | Damage of the monster to players. |
+| `Health` | 350 | Health of the mimic. |
+| `TransformAfter` | 20 s | How long it stays next to players in disguise before it transforms. |
+
+`ShareMyVoice` and `VoiceVolume` are not shared: each player has their own.
 
 ## Mac (Apple silicon, CrossOver)
 

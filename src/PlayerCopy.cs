@@ -322,6 +322,7 @@ namespace EchoMimic
         }
 
         internal void Hush() { if (_voice) _voice.Stop(); }
+        internal bool Speaking => _voice && _voice.isPlaying;
 
         internal void Show(bool on)
         {

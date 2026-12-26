@@ -50,6 +50,9 @@ namespace EchoMimic
             All.Any(m => m && m.Disguised && m.isActiveAndEnabled && Vector3.Distance(m.transform.position, at) < (m.Calling ? CallRange : range));
 
         internal const float BreakTime = 4.5f;
+
+        /// <summary>Every PC: a mimic's voice, in disguise or not, that the loudspeakers may carry into the microphone here.</summary>
+        internal static bool AnyVoiceNear(Vector3 at, float range) => All.Any(m => m && m._copy != null && m._copy.Speaking && Vector3.Distance(m.transform.position, at) < range);
         private float _broken; // 0 a clean voice, 1 hardly human
 
         /// <summary>Host only: its last line is over.</summary>
@@ -226,6 +229,11 @@ namespace EchoMimic
         /// <summary>The player it looks like is close, and there is another player to notice or to look like.</summary>
         internal bool OriginalIsClose(float range) => _victim && !_victim.isDisabled && Time.time > _ignoreOriginalUntil &&
             GameDirector.instance.PlayerList.Count > 1 && DistanceTo(_victim) < range;
+
+        internal bool Copies(PlayerAvatar player) => _victim == player;
+
+        /// <summary>Host only: no more acting.</summary>
+        internal void GiveUp() => _actor?.GiveUp();
 
         internal void IgnoreOriginal(float seconds) => _ignoreOriginalUntil = Time.time + seconds;
 

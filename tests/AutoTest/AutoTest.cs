@@ -16,7 +16,7 @@ namespace EchoMimic.AutoTest
     /// </summary>
     [BepInPlugin("EchoMimic.AutoTest", "EchoMimic.AutoTest", "0.1.0")]
     [BepInDependency("asilfurkan.EchoMimic")]
-    public class AutoTest : BaseUnityPlugin
+    public partial class AutoTest : BaseUnityPlugin
     {
         private static string _shots;
 
@@ -27,6 +27,7 @@ namespace EchoMimic.AutoTest
             foreach (var name in new[] { "SaveFileCreate", "SaveFileSave", "SaveGame", "SaveFileDelete" })
                 harmony.Patch(AccessTools.Method(typeof(StatsManager), name), prefix: skip);
             harmony.Patch(AccessTools.Method(typeof(MetaManager), "Save"), prefix: skip);
+            harmony.Patch(AccessTools.Method(typeof(GraphicsManager), "UpdateWindowMode"), prefix: new HarmonyMethod(typeof(AutoTest), nameof(SmallWindow)));
             harmony.Patch(AccessTools.Method(typeof(HurtCollider), "EnemyHurt"), prefix: new HarmonyMethod(typeof(AutoTest), nameof(Hits)));
             harmony.Patch(AccessTools.Method(typeof(EnemyHealth), "Hurt"), prefix: new HarmonyMethod(typeof(AutoTest), nameof(Hurts)));
             _shots = Environment.GetEnvironmentVariable("ECHO_TEST_SHOTS");
@@ -46,7 +47,17 @@ namespace EchoMimic.AutoTest
                 string.Join(" < ", new System.Diagnostics.StackTrace().GetFrames().Skip(2).Take(4).Select(f => f.GetMethod().DeclaringType?.Name + "." + f.GetMethod().Name)));
         }
 
-        private class Runner : MonoBehaviour
+        /// <summary>Tests run in a small window. The saved setting of the player is not read and not changed.</summary>
+        private static bool SmallWindow(GraphicsManager __instance)
+        {
+            AccessTools.Field(typeof(GraphicsManager), "windowMode").SetValue(__instance, FullScreenMode.Windowed);
+            AccessTools.Field(typeof(GraphicsManager), "windowFullscreen").SetValue(__instance, false);
+            AccessTools.Field(typeof(GraphicsManager), "fullscreenCheckTimer").SetValue(__instance, 3f);
+            Screen.SetResolution(960, 540, FullScreenMode.Windowed);
+            return false;
+        }
+
+        private partial class Runner : MonoBehaviour
         {
             internal BepInEx.Logging.ManualLogSource Log;
             private void Start() { StartCoroutine(Run()); StartCoroutine(Guard()); }
@@ -78,7 +89,7 @@ namespace EchoMimic.AutoTest
                     float wait = Time.realtimeSinceStartup + 20f;
                     while (!MenuPageTwoOptions.instance && Time.realtimeSinceStartup < wait) yield return null;
                     Log.LogInfo("TEST question in the menu: " + (bool)MenuPageTwoOptions.instance);
-                    Screen.SetResolution(1280, 720, false);
+                    Screen.SetResolution(960, 540, false);
                     yield return new WaitForSecondsRealtime(5f);
                     if (MenuPageTwoOptions.instance)
                         foreach (var text in MenuPageTwoOptions.instance.GetComponentsInChildren<TMPro.TMP_Text>())
@@ -150,6 +161,7 @@ namespace EchoMimic.AutoTest
                 if (Environment.GetEnvironmentVariable("ECHO_TEST_ACT") is string scenes && (scenes == "2" || scenes == "3")) { yield return Voices(player, mimic, type); Application.Quit(); yield break; }
                 if (Environment.GetEnvironmentVariable("ECHO_TEST_ACT") == "10") { yield return Film(player, mimic); Application.Quit(); yield break; }
                 if (Environment.GetEnvironmentVariable("ECHO_TEST_ACT") == "15") { yield return Trailer(player, parent, setup); Application.Quit(); yield break; }
+                if (Environment.GetEnvironmentVariable("ECHO_TEST_ACT") == "16") { yield return Rounds(player, parent); Application.Quit(); yield break; }
                 if (Environment.GetEnvironmentVariable("ECHO_TEST_ACT") == "14") { yield return Dodge(player, parent, setup); Application.Quit(); yield break; }
                 if (Environment.GetEnvironmentVariable("ECHO_TEST_ACT") == "13") { yield return Monsters(player, parent, setup); Application.Quit(); yield break; }
                 if (Environment.GetEnvironmentVariable("ECHO_TEST_ACT") == "8") { yield return Clock(player, mimic); Application.Quit(); yield break; }
@@ -557,7 +569,8 @@ namespace EchoMimic.AutoTest
 
             private static readonly System.Collections.Generic.List<KeyValuePair<object, Photon.Realtime.RaiseEventOptions>> Sent = new System.Collections.Generic.List<KeyValuePair<object, Photon.Realtime.RaiseEventOptions>>();
             private static bool _online;
-            private static bool Catch(object __0, Photon.Realtime.RaiseEventOptions __1) { if (!_online) return true; Sent.Add(new KeyValuePair<object, Photon.Realtime.RaiseEventOptions>(__0, __1)); return false; }
+            private static int _rulesSent; // the host repeats its settings every ten seconds, which would mix up the counts
+            private static bool Catch(object __0, Photon.Realtime.RaiseEventOptions __1) { if (!_online) return true; if (__0 is object[] c && c.Length == 1 && c[0] is int) { _rulesSent++; return false; } Sent.Add(new KeyValuePair<object, Photon.Realtime.RaiseEventOptions>(__0, __1)); return false; }
 
             // Singleplayer has no Photon room. The offline one has a host and a player number, and the mod records only inside a room.
             private IEnumerator Room(PlayerAvatar player)
@@ -940,6 +953,13 @@ namespace EchoMimic.AutoTest
                     foreach (var message in Sent.ToList()) { string handler = ((object[])message.Key).Length == 5 ? "OnPose" : ((object[])message.Key).Length == 2 ? "OnDisguise" : "OnSpeak"; arrive(handler, message.Key, me); arrive(handler, message.Key, me + 5); }
                     check("pose, disguise and speech survive the trip", Sent.Count == 3);
                     arrive("OnPose", new object[] { "x", 1 }, me); arrive("OnSpeak", "nonsense", me); arrive("OnDisguise", new object[0], me); arrive("OnTalking", 3, me); arrive("OnData", new object[] { (byte)1 }, me);
+                    check($"the host tells the monster's damage ({_rulesSent})", _rulesSent > 0);
+                    var received = AccessTools.Field(AccessTools.TypeByName("EchoMimic.Rules"), "_monster");
+                    arrive("OnRules", new object[] { 40 }, me + 5);
+                    bool refused = (int)received.GetValue(null) == 100;
+                    arrive("OnRules", new object[] { 40 }, me);
+                    check("a client takes it from the host only", refused && (int)received.GetValue(null) == 40);
+                    received.SetValue(null, 100);
                     check("broken messages do no harm", true);
                     try { arrive("OnPose", new object[] { "x", "y", "z", "w", "v" }, me); arrive("OnDisguise", new object[] { "x", "y" }, me); arrive("OnSpeak", new object[] { 1, 2, 3 }, me); check("wrong types do no harm", true); }
                     catch (Exception ex) { check("wrong types do no harm: " + ex.InnerException?.GetType().Name, false); }

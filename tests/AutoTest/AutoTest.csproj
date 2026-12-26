@@ -26,6 +26,7 @@
     <Reference Include="$(Managed)\UnityEngine*.dll" Private="false" />
     <Reference Include="$(Managed)\Unity.TextMeshPro.dll" Private="false" />
     <Reference Include="$(Managed)\Photon*.dll" Private="false" />
+    <Reference Include="..\..\dist\build\EchoMimic.dll" Publicize="true" Private="false" />
     <Reference Include="$(RepoLibDll)" Private="false" Condition="'$(RepoLibDll)' != ''" />
   </ItemGroup>
 </Project>
