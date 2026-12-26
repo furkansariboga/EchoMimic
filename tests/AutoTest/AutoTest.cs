@@ -62,6 +62,18 @@ namespace EchoMimic.AutoTest
             internal BepInEx.Logging.ManualLogSource Log;
             private void Start() { StartCoroutine(Run()); StartCoroutine(Guard()); }
 
+            private readonly List<float> _times = new List<float>(); private float _sum;
+            /// <summary>How evenly the game runs while the voice models work.</summary>
+            private void Update()
+            {
+                if (!LevelGenerator.Instance || !LevelGenerator.Instance.Generated) { _times.Clear(); _sum = 0f; return; }
+                _times.Add(Time.unscaledDeltaTime * 1000f);
+                if ((_sum += Time.unscaledDeltaTime) < 20f) return; _sum = 0f;
+                _times.Sort();
+                Log.LogInfo($"TEST frames {_times.Count / 20f:0} per second, middle {_times[_times.Count / 2]:0.0} ms, slowest 1 % {_times[_times.Count * 99 / 100]:0.0}, worst {_times.Last():0}, over 50 ms: {_times.Count(t => t > 50f)}");
+                _times.Clear();
+            }
+
             /// <summary>Closes a test game that hangs on the loading screen.</summary>
             private IEnumerator Guard()
             {
@@ -669,6 +681,10 @@ namespace EchoMimic.AutoTest
                 Action<string> note = text => Log.LogInfo($"PLAY {Time.realtimeSinceStartup - started:0.0} {text}");
                 StartCoroutine(Walk());
 
+                string reel = Environment.GetEnvironmentVariable("ECHO_TEST_FILM"); // a folder: pictures and sound of the questions, the change and the attack
+                bool film = false;
+                Recorder sound = null;
+                Func<double> clock = () => System.Diagnostics.Stopwatch.GetTimestamp() / (double)System.Diagnostics.Stopwatch.Frequency;
                 bool quick = Environment.GetEnvironmentVariable("ECHO_TEST_QUICK") == "1"; // only the second level
                 LogText = text => Log.LogInfo(text); // only here: the mod itself never writes down what players say
                 new Harmony("EchoMimic.PlayTest").Patch(AccessTools.Method(mimicType, "Understood"), prefix: new HarmonyMethod(AccessTools.Method(typeof(Runner), nameof(Text))));
@@ -697,7 +713,7 @@ namespace EchoMimic.AutoTest
                     note($"chapter {life + 1}: the mimic is in the level, {Vector3.Distance(mimic.transform.position, player.transform.position):0} m away");
                     string lastSaid = "", lastPhase = "", lastState = "";
                     float asked = 0f;
-                    var ask = life == 1 ? new[] { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9 } : new int[0];
+                    var ask = life != 1 ? new int[0] : reel != null ? new[] { 0, 2, 5, 7, 1 } : new[] { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9 };
                     int question = 0, answered = 0;
                     float nextAsk = Time.realtimeSinceStartup + 14f, end = Time.realtimeSinceStartup + 170f, delay = 0f;
                     bool heardEnd = true;
@@ -708,9 +724,11 @@ namespace EchoMimic.AutoTest
                     _keep = 3f;
                     while (Time.realtimeSinceStartup < end && mimic)
                     {
+                        if (film) CameraAim.Instance.AimTargetSet(mimic.transform.position + Vector3.up * 1.1f, 0.2f, 8f, gameObject, 150);
                         string state = look.Field("_body").Property("Now").GetValue().ToString(), phase = look.Field("_actor").GetValue() == null ? "-" : look.Field("_actor").Property("Now").GetValue().ToString();
                         float distance = Vector3.Distance(mimic.transform.position, player.transform.position);
-                        if (Time.realtimeSinceStartup > report) { report = Time.realtimeSinceStartup + 20f; var p = parent.GetComponent<EnemyParent>(); note($"  spawned={p.Spawned} in {p.DespawnedTimer:0} left {p.SpawnedTimer:0} active={mimic.gameObject.activeInHierarchy} close={p.playerClose} enemy {p.Enemy.transform.position} player {player.transform.position}, others {string.Join(" ", EnemyDirector.instance.enemiesSpawned.Where(e => e && e != p && e.Spawned && e.Enemy && e.Enemy.CenterTransform).Select(e => $"{e.enemyName} {Vector3.Distance(e.Enemy.CenterTransform.position, player.transform.position):0} m"))}"); }
+                        if (Time.realtimeSinceStartup > report) { report = Time.realtimeSinceStartup + 10f; Log.LogInfo($"PLAY   microphone busy {microphone.Busy}, mimic says '{lastSaid}', sound clock {AudioSettings.dspTime:0.0}, driver {AudioSettings.driverCapabilities}, volume {AudioListener.volume}, paused {AudioListener.pause}"); var p = parent.GetComponent<EnemyParent>(); note($"  spawned={p.Spawned} in {p.DespawnedTimer:0} left {p.SpawnedTimer:0} active={mimic.gameObject.activeInHierarchy} close={p.playerClose} enemy {p.Enemy.transform.position} player {player.transform.position}, others {string.Join(" ", EnemyDirector.instance.enemiesSpawned.Where(e => e && e != p && e.Spawned && e.Enemy && e.Enemy.CenterTransform).Select(e => $"{e.enemyName} {Vector3.Distance(e.Enemy.CenterTransform.position, player.transform.position):0} m"))}"); }
+                        if (film && state != lastState) Log.LogInfo($"FILM {clock():0.000} state {state}");
                         if (phase != lastPhase || state != lastState) { note($"  {state}/{phase}, {distance:0.0} m"); lastPhase = phase; lastState = state; }
                         var voice = look.Field("_copy").GetValue() == null ? null : look.Field("_copy").Field("_voice").GetValue<AudioSource>();
                         string said = voice && voice.isPlaying ? voice.clip.name : "";
@@ -722,6 +740,7 @@ namespace EchoMimic.AutoTest
                                 bool answer = asked > 0f && Time.realtimeSinceStartup - asked < 5f;
                                 if (answer) { answered++; delay += Time.realtimeSinceStartup - asked; }
                                 note($"  MIMIC: \"{(texts.TryGetValue(said, out var t) ? t : "(a real phrase of the player)")}\" [{said.Replace("EchoMimic ", "")}], pitch {voice.pitch:0.00}{(answer ? $", {Time.realtimeSinceStartup - asked:0.0} s after the question" : "")}");
+                                if (film) Log.LogInfo($"FILM {clock():0.000} say {(texts.TryGetValue(said, out var words) ? words : "...")}");
                                 asked = 0f;
                             }
                         }
@@ -731,6 +750,15 @@ namespace EchoMimic.AutoTest
                             if (look.Field("_actor").GetValue() != null) look.Field("_actor").Field("_beside").SetValue(0f); // it must not strike before all questions are asked
                             if (Time.realtimeSinceStartup > nextAsk && distance < 7f && said == "" && !microphone.Busy)
                             {
+                                if (reel != null && !film)
+                                {
+                                    foreach (var other in EnemyDirector.instance.enemiesSpawned) if (other && other.Enemy && other != parent.GetComponent<EnemyParent>()) other.gameObject.SetActive(false);
+                                    film = true;
+                                    sound = FindObjectOfType<AudioListener>().gameObject.AddComponent<Recorder>();
+                                    AudioListener.volume = 1f;
+                                    StartCoroutine(Frames(reel, () => film, clock));
+                                }
+                                Log.LogInfo($"FILM {clock():0.000} ask {ask[question]}");
                                 note($"PLAYER asks question {ask[question]}");
                                 microphone.Say(Path.Combine(folder, $"{language}_ask{ask[question++]}.wav"));
                                 heardEnd = false;
@@ -746,6 +774,21 @@ namespace EchoMimic.AutoTest
                     }
                     if (ask.Length > 0) note($"questions {question}, answered {answered}, average {(answered > 0 ? delay / answered : 0f):0.0} s");
                     _goal = null;
+                    if (film)
+                    {
+                        yield return new WaitForSecondsRealtime(2.5f);
+                        film = false;
+                        yield return new WaitForSecondsRealtime(0.5f);
+                        Log.LogInfo($"FILM {sound.First:0.000} sound {AudioSettings.outputSampleRate} {sound.Channels}");
+                        lock (sound.Data)
+                        {
+                            var bytes = new byte[sound.Data.Count * 4];
+                            Buffer.BlockCopy(sound.Data.ToArray(), 0, bytes, 0, bytes.Length);
+                            File.WriteAllBytes(Path.Combine(reel, "sound.f32"), bytes);
+                        }
+                        AudioListener.volume = 0f;
+                        break;
+                    }
                     player.playerHealth.godMode = true;
                     if (life == 2) break;
 
@@ -791,7 +834,11 @@ namespace EchoMimic.AutoTest
             private static LevelPoint NearestPoint(PlayerAvatar player) =>
                 SemiFunc.LevelPointsGetAll().Where(p => p && !p.Truck).OrderBy(p => Vector3.Distance(p.transform.position, player.transform.position)).FirstOrDefault();
 
-            /// <summary>Things that go wrong in a match: the voice program dies, a mimic is stunned, taken away or doubled, its player goes down.</summary>
+            [System.Runtime.InteropServices.DllImport("kernel32")] private static extern IntPtr GetCurrentProcess();
+            [System.Runtime.InteropServices.DllImport("psapi")] private static extern bool GetProcessMemoryInfo(IntPtr process, long[] counters, int size);
+            private static long PrivateMemory() { var c = new long[10]; c[0] = 80; GetProcessMemoryInfo(GetCurrentProcess(), c, 80); return c[9] / 1000000; }
+
+            /// <summary>Things that go wrong in a match: the voices stop, a mimic is stunned, taken away or doubled, its player goes down.</summary>
             private IEnumerator Stress(PlayerAvatar player)
             {
                 yield return Room(player);
@@ -829,18 +876,21 @@ namespace EchoMimic.AutoTest
                 limit = Time.realtimeSinceStartup + 120f;
                 while (made() < 1 && Time.realtimeSinceStartup < limit) yield return new WaitForSecondsRealtime(0.5f);
                 check("first line", made() > 0);
+                var first = 0L;
                 for (int round = 1; round <= 3; round++)
                 {
-                    // only the voice program that this game started
-                    var born = System.Diagnostics.Process.GetCurrentProcess().StartTime;
-                    foreach (var voice in System.Diagnostics.Process.GetProcessesByName("python"))
-                        try { if (voice.StartTime > born && voice.MainModule.FileName.Contains("EchoMimic")) { voice.Kill(); Log.LogInfo("TEST the voice program is stopped"); } } catch (Exception e) { Log.LogInfo("TEST not looked at: " + e.Message); }
+                    // The room is left while a line is being made, and the next one follows at once.
+                    AccessTools.Method(engine.GetType(), "Stop").Invoke(engine, null);
+                    AccessTools.Method(engine.GetType(), "AddVoice").Invoke(engine, new object[] { player.steamID, ReadWav(Environment.GetEnvironmentVariable("ECHO_TEST_VOICE")).Take(240000).ToArray() });
                     yield return new WaitForSecondsRealtime(1f);
                     int before = made();
-                    limit = Time.realtimeSinceStartup + (round < 3 ? 120f : 15f);
+                    limit = Time.realtimeSinceStartup + 120f;
                     while (made() <= before && Time.realtimeSinceStartup < limit) yield return new WaitForSecondsRealtime(0.5f);
-                    if (round < 3) check($"voice program killed, lines go on ({before} -> {made()})", made() > before);
-                    else check("not started again for ever", made() == before);
+                    yield return new WaitForSecondsRealtime(8f);
+                    long memory = PrivateMemory();
+                    if (round == 1) first = memory;
+                    check($"voices stopped and started again, lines go on ({before} -> {made()}), {memory} MB", made() > before);
+                    if (round == 3) check($"the old models are freed ({first} -> {memory} MB)", memory < first + 700);
                 }
 
                 for (int n = 0; n < 2; n++)

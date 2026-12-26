@@ -9,8 +9,8 @@ namespace EchoMimic
     /// </summary>
     internal class Notice : MonoBehaviour
     {
-        private const string TextEn = "A monster in this mod imitates the voices of the players.\n\nShort samples of what you say in a match go to the players in your room only. They are never saved and are gone when you leave.\n\nIf you host, the game downloads the speech model once (2 GB).\n\nMay it imitate your voice?";
-        private const string TextTr = "Bu moddaki canavar oyuncuların sesini taklit eder.\n\nMaçta söylediklerinden kısa örnekler yalnızca odandaki oyunculara gider. Diske kaydedilmez, odadan çıkınca silinir.\n\nOyunu sen kurarsan ses modeli bir kez iner (2 GB).\n\nSenin sesini de taklit edebilir mi?";
+        private const string TextEn = "A monster in this mod imitates the voices of the players.\n\nShort samples of what you say in a match go to the players in your room only. They are never saved and are gone when you leave.\n\nIf you host, the game downloads the speech model once (1.7 GB).\n\nMay it imitate your voice?";
+        private const string TextTr = "Bu moddaki canavar oyuncuların sesini taklit eder.\n\nMaçta söylediklerinden kısa örnekler yalnızca odandaki oyunculara gider. Diske kaydedilmez, odadan çıkınca silinir.\n\nOyunu sen kurarsan ses modeli bir kez iner (1,7 GB).\n\nSenin sesini de taklit edebilir mi?";
 
         private float _open;
 

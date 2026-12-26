@@ -7,7 +7,7 @@ using UnityEngine;
 
 namespace EchoMimic
 {
-    [BepInPlugin(Guid, "EchoMimic", "0.3.0")]
+    [BepInPlugin(Guid, "EchoMimic", "0.4.0")]
     [BepInIncompatibility("asilfurkan.BorrowMimic"), BepInIncompatibility("asilfurkan.BorrowMimicWhisper")]
     [BepInDependency("REPOLib")]
     public class Plugin : BaseUnityPlugin
@@ -29,12 +29,10 @@ namespace EchoMimic
         internal static ConfigEntry<string> Language;
         internal static ConfigEntry<int> LinesPerPlayer;
         internal static ConfigEntry<int> CpuThreads;
-        internal static ConfigEntry<bool> UseGpu;
         internal static ConfigEntry<float> TalkMin;
         internal static ConfigEntry<float> TalkMax;
         internal static ConfigEntry<float> VoiceVolume;
         internal static ConfigEntry<bool> DownloadModels;
-        internal static ConfigEntry<string> VoicePython;
         internal static ConfigEntry<string> VoiceModels;
 
         private void Awake()
@@ -58,9 +56,7 @@ namespace EchoMimic
             Language = Config.Bind("Voice", "Language", "auto", "auto: the mimic answers in the language each player speaks. Or the name of one file in the 'lines' folder (tr, en). The host's setting counts.");
             LinesPerPlayer = Config.Bind("Voice", "LinesPerPlayer", 120, new ConfigDescription("How many lines the host prepares in each player's voice, for each language spoken in the room.", new AcceptableValueRange<int>(5, 200)));
             CpuThreads = Config.Bind("Voice", "CpuThreads", 4, new ConfigDescription("CPU threads for the voice model on the host.", new AcceptableValueRange<int>(1, 16)));
-            UseGpu = Config.Bind("Voice", "UseGpu", true, "Use the host's NVIDIA graphics card for the voice model when it has at least 1.4 GB of free memory. It makes lines about twice as fast.");
-            DownloadModels = Config.Bind("Voice", "DownloadModels", true, "The first time you host, download the speech models (2 GB, data files only) from huggingface.co into %LOCALAPPDATA%\\EchoMimic. Without them the mimic only repeats real phrases.");
-            VoicePython = Config.Bind("Voice", "PythonPath", "", "python.exe of the voice environment. Empty: the one that comes with the mod.");
+            DownloadModels = Config.Bind("Voice", "DownloadModels", true, "The first time you host, download the speech models (1.7 GB, data files only) from huggingface.co into %LOCALAPPDATA%\\EchoMimic. Without them the mimic only repeats real phrases.");
             VoiceModels = Config.Bind("Voice", "ModelPath", "", "Folder of the voice model. Empty: the downloaded one.");
 
             var harmony = new Harmony(Guid);
@@ -78,7 +74,6 @@ namespace EchoMimic
             host.AddComponent<ModelDownload>();
             host.AddComponent<Notice>();
             Log.LogInfo("EchoMimic is ready.");
-            Mac.Check(Folder, VoiceEngine.Python, Log.LogInfo, Log.LogWarning);
         }
     }
 }

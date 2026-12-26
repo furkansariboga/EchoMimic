@@ -11,8 +11,8 @@ using UnityEngine;
 namespace EchoMimic
 {
     /// <summary>
-    /// Host only. Starts the local voice model as a separate low-priority process and prepares the
-    /// written lines in every player's voice while the game is running.
+    /// Host only. Runs the voice models on quiet threads and prepares the written lines in every player's voice
+    /// while the game is running.
     /// </summary>
     internal class VoiceEngine : MonoBehaviour
     {
@@ -23,19 +23,18 @@ namespace EchoMimic
 
         private const int MaxPhrases = 60; // per player
 
-        private readonly ConcurrentQueue<JObject> _replies = new ConcurrentQueue<JObject>();
+        private readonly ConcurrentQueue<(NativeVoice From, JObject Message)> _replies = new ConcurrentQueue<(NativeVoice, JObject)>();
         private readonly Dictionary<string, Queue<Job>> _todo = new Dictionary<string, Queue<Job>>();
         private readonly Dictionary<string, short[]> _waitingVoices = new Dictionary<string, short[]>();
-        private readonly Dictionary<string, short[]> _samples = new Dictionary<string, short[]>(); // for a restart
         private readonly Dictionary<string, Phrase> _phrases = new Dictionary<string, Phrase>();
         private readonly Dictionary<string, int> _phraseCount = new Dictionary<string, int>();
         private readonly Dictionary<string, float> _phraseTime = new Dictionary<string, float>(), _keptTime = new Dictionary<string, float>();
         private readonly Dictionary<string, Dictionary<string, float>> _spoken = new Dictionary<string, Dictionary<string, float>>();
         private readonly HashSet<string> _voices = new HashSet<string>(), _wanted = new HashSet<string>(), _failed = new HashSet<string>(); // learned; sent to the model; lines that were not clear
         private readonly List<string> _turns = new List<string>();
-        private int _phraseNumber, _crashes;
-        private readonly object _starting = new object();
-        private volatile VoiceLink _link;
+        private int _phraseNumber;
+        private NativeVoice _voice;
+        private bool Running => _voice != null;
         private bool _ready, _busy, _broken, _copiedFirst;
 
         private void Awake() => Instance = this;
@@ -45,7 +44,7 @@ namespace EchoMimic
         {
             _waitingVoices[player] = pcm;
             if (_broken) return;
-            if (_link == null) StartWorker();
+            if (!Running) StartVoice();
             else if (_ready) SendVoices();
         }
 
@@ -67,7 +66,7 @@ namespace EchoMimic
             if (keep) _keptTime[player] = Time.time;
             if (!keep && !Listens) return;
             var phrase = new Phrase { Player = player, Situation = situation, Pcm = pcm, Keep = keep, Time = Time.time };
-            if (_link == null && !_broken) StartWorker();
+            if (!Running && !_broken) StartVoice();
             if (_broken) { SharePhrase(phrase, "any", situation); return; }
             string id = (_phraseNumber++).ToString();
             _phrases[id] = phrase;
@@ -128,7 +127,7 @@ namespace EchoMimic
                 {
                     string key = player + "|" + book;
                     if (_todo.ContainsKey(key)) continue;
-                    VoiceNet.Instance.Clips.TryGetValue(player, out var made); // not empty after a restart of the model
+                    VoiceNet.Instance.Clips.TryGetValue(player, out var made);
                     _todo[key] = new Queue<Job>(LineBook.Load(book).Shuffled(Plugin.LinesPerPlayer.Value).Where(l => made == null || !made.ContainsKey(l.Id))
                         .Select(l => new Job { Player = player, Book = book, Id = l.Id, Text = l.Text }));
                     _turns.Add(key);
@@ -136,47 +135,23 @@ namespace EchoMimic
                 }
         }
 
-        private void StartWorker()
+        private void StartVoice()
         {
-            string python = Python, models = Models, checker = Path.Combine(Path.GetDirectoryName(models.TrimEnd('/', '\\')) ?? "", "whisper-small");
-            string script = Path.Combine(Plugin.Folder, "voice", "worker.py");
-            bool program = File.Exists(python) && File.Exists(script);
-            if (!program || !Directory.Exists(models))
+            if (!Directory.Exists(Models))
             {
                 _broken = true;
-                Plugin.Log.LogWarning($"{(program ? "The speech models are not here yet." : NeedsProgram ? "The voice program is not unpacked yet." : "The voice program is missing. Install the mod again.")} Until then the mimic only repeats real phrases.");
+                Plugin.Log.LogWarning("The speech models are not here yet. Until then the mimic only repeats real phrases.");
                 return;
             }
-            try
-            {
-                bool check = Directory.Exists(checker);
-                lock (_starting)
-                _link = OnMac
-                    ? Mac.Start(Plugin.Folder, python, models, check ? checker : null, Plugin.CpuThreads.Value, false, Received, Ended)
-                    : VoiceLink.Windows(python, $"-I -B \"{script}\" --models \"{models}\" --threads {Plugin.CpuThreads.Value} --device {(Plugin.UseGpu.Value ? "auto" : "cpu")}" +
-                        (check ? $" --checker \"{checker}\"" : ""), Plugin.Folder, Received, Ended);
-                Plugin.Log.LogInfo("Voice model is starting.");
-            }
-            catch (Exception e)
-            {
-                _broken = true;
-                Plugin.Log.LogError("The voice model did not start: " + e.Message);
-            }
+            if (Whisper.MissingRuntime() != null) { _broken = true; return; } // ModelDownload has told it
+            int threads = Plugin.CpuThreads.Value;
+            string folder = Plugin.Folder, hearing = Path.Combine(Path.GetDirectoryName(Models.TrimEnd('/', '\\')) ?? "", Hearing);
+            _voice = new NativeVoice(folder, Models, threads, File.Exists(hearing) ? () => new Ears(folder, hearing, threads) : (Func<IListener>)null, (from, reply) => _replies.Enqueue((from, reply)));
+            Plugin.Log.LogInfo("Voice model is starting.");
         }
 
-        internal static string Shared => Path.GetDirectoryName(ModelDownload.Folder);
-        private static bool OwnSetup => File.Exists(Path.Combine(Shared, "ready.txt")); // voice/setup.ps1 was run, which can use the graphics card
-
-        internal static readonly bool OnMac = Mac.Host() == "Darwin";
-        internal static string Archive => VoiceProgram.Archive(Plugin.Folder, OnMac);
-
-        internal static string Python =>
-            !string.IsNullOrWhiteSpace(Plugin.VoicePython.Value) ? Plugin.VoicePython.Value :
-            OwnSetup ? Path.Combine(Shared, "voice-env", "Scripts", "python.exe") :
-            Path.Combine(Archive is string packed ? VoiceProgram.Folder(packed, Shared) : Path.Combine(Plugin.Folder, "runtime"), OnMac ? Path.Combine("bin", "python3.12") : "python.exe");
-
         // A folder of its own for each version of the model: some files of two versions have the same size.
-        private const string Voice = "chatterbox-v3";
+        private const string Voice = "chatterbox-v3", Hearing = "whisper-small-q5/ggml-small-q5_1.bin";
 
         private static string Models
         {
@@ -188,41 +163,23 @@ namespace EchoMimic
             }
         }
 
-        /// <summary>The voice program has to be unpacked.</summary>
-        internal static bool NeedsProgram => !File.Exists(Python) && string.IsNullOrWhiteSpace(Plugin.VoicePython.Value) && Archive != null;
-
-        /// <summary>The voice program is here, or can be unpacked, and the models are missing.</summary>
-        internal static bool NeedsModels => (File.Exists(Python) || NeedsProgram) && !Directory.Exists(Models);
+        internal static bool NeedsModels => string.IsNullOrWhiteSpace(Plugin.VoiceModels.Value) && !Directory.Exists(Path.Combine(Plugin.Folder, "models", Voice)) && !ModelDownload.Complete;
 
         /// <summary>The models have arrived.</summary>
         internal void Retry()
         {
-            if (_link != null) return;
+            if (Running) return;
             _broken = false;
-            if (_waitingVoices.Count > 0) StartWorker();
+            if (_waitingVoices.Count > 0) StartVoice();
         }
 
-        // Other threads. The lock waits until _link is set, so a program that ends at once is noticed.
-        private void Received(VoiceLink link, string text)
-        {
-            var reply = JObject.Parse(text);
-            lock (_starting) if (link == _link) _replies.Enqueue(reply);
-        }
-
-        private void Ended(VoiceLink link, string problem)
-        {
-            if (problem != null) Plugin.Log.LogWarning("Voice model output: " + problem);
-            lock (_starting) if (link == _link) _replies.Enqueue(new JObject { ["event"] = "exit" });
-        }
-
-        private void Send(object message) => _link.Send(JsonConvert.SerializeObject(message, new JsonSerializerSettings { StringEscapeHandling = StringEscapeHandling.EscapeNonAscii }));
+        private void Send(object message) => _voice.Send(JObject.FromObject(message));
 
         private void SendVoices()
         {
             foreach (var voice in _waitingVoices)
             {
                 _wanted.Add(voice.Key);
-                _samples[voice.Key] = voice.Value;
                 Send(new { op = "voice", player = voice.Key, pcm = Audio.ToBase64(voice.Value), langs = WantedLanguages });
             }
             _waitingVoices.Clear();
@@ -230,7 +187,7 @@ namespace EchoMimic
 
         private void Update()
         {
-            while (_replies.TryDequeue(out var reply)) Handle(reply);
+            while (_replies.TryDequeue(out var reply)) if (reply.From == _voice) Handle(reply.Message); // others were closed
             if (!_ready || _busy) return;
             // In turn, so everybody gets a voice early. Every other line goes to a player who is being copied right now.
             _copiedFirst = !_copiedFirst;
@@ -295,7 +252,7 @@ namespace EchoMimic
                     _busy = false;
                     if (!_voices.Contains((string)reply["player"])) break;
                     VoiceNet.Instance.ShareLine((string)reply["player"], (string)reply["id"], Audio.FromBase64((string)reply["pcm"]));
-                    Plugin.Log.LogDebug($"Line {reply["id"]} ready in {reply["took"]} s, clarity {reply["score"]}, tries {reply["tries"]}, {reply["device"]}.");
+                    Plugin.Log.LogDebug($"Line {reply["id"]} ready in {reply["took"]} s ({reply["check"]} s to check it), clarity {reply["score"]}, tries {reply["tries"]}, {reply["device"]}.");
                     break;
                 case "error":
                     if (reply["id"] != null && reply["id"].Type != JTokenType.Null)
@@ -305,15 +262,6 @@ namespace EchoMimic
                     }
                     Plugin.Log.LogWarning("Voice model: " + reply["message"]);
                     if ((bool?)reply["fatal"] == true) _broken = true;
-                    break;
-                case "exit":
-                    bool again = !_broken && _crashes++ < 2;
-                    Stop(true); // the lines that exist still need to know who speaks what
-                    _broken = !again;
-                    Plugin.Log.LogWarning("Voice model stopped. The lines made so far stay in use." + (again ? " It starts again." : ""));
-                    if (!again) break;
-                    foreach (var sample in _samples) _waitingVoices[sample.Key] = sample.Value;
-                    Invoke(nameof(Revive), 5f);
                     break;
             }
         }
@@ -337,13 +285,10 @@ namespace EchoMimic
             if (!urgent) queue.Enqueue(next);
         }
 
-        private void Revive() { if (_link == null && !_broken) StartWorker(); }
-
         /// <summary>The player has left or does not want to be imitated any more.</summary>
         internal void Forget(string player)
         {
             _waitingVoices.Remove(player);
-            _samples.Remove(player);
             _voices.Remove(player);
             _wanted.Remove(player);
             _spoken.Remove(player);
@@ -356,10 +301,10 @@ namespace EchoMimic
             if (_ready) Send(new { op = "forget", player });
         }
 
-        internal void Stop(bool keepLanguages = false)
+        internal void Stop()
         {
-            _link?.Close();
-            _link = null;
+            _voice?.Close();
+            _voice = null;
             _ready = _busy = _broken = Listens = false;
             _todo.Clear();
             _turns.Clear();
@@ -367,15 +312,9 @@ namespace EchoMimic
             _phrases.Clear();
             _phraseTime.Clear();
             _keptTime.Clear();
-            CancelInvoke();
-            if (!keepLanguages)
-            {
-                _spoken.Clear();
-                _phraseCount.Clear();
-                _samples.Clear();
-                _failed.Clear();
-                _crashes = 0;
-            }
+            _spoken.Clear();
+            _phraseCount.Clear();
+            _failed.Clear();
             _voices.Clear();
             _wanted.Clear();
             while (_replies.TryDequeue(out _)) { }

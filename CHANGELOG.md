@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.4.0
+
+- The voice models run inside the game. The separate voice program (Python) is gone, nothing is unpacked, and the package is much smaller.
+- Listening uses whisper.cpp with a smaller model. The download is 1.7 GB instead of 2.
+- An answer goes first: while the mimic listens to a player, the making of new lines waits.
+- When the Visual C++ runtime is missing on the PC, the mod says so.
+- The models now run on the processor only. The optional setup for NVIDIA cards is gone.
+- After an update you can delete the folders `runtime-…`, `voice-env` and `models/whisper-small` in `%LOCALAPPDATA%\EchoMimic`. They belong to older versions.
+
 ## 0.3.0
 
 - Mimics are rarer. The first level of a run always has one (`FirstLevel`). On later levels the game draws it with the same chance as any other big monster. `LevelChance` is gone.

@@ -12,7 +12,7 @@ using UnityEngine;
 namespace EchoMimic
 {
     /// <summary>
-    /// Unpacks the voice program and fetches the speech models the first time somebody hosts, while the game goes on.
+    /// Fetches the speech models the first time somebody hosts, while the game goes on.
     /// The models are data files, not programs: everything that runs comes with the mod. voice/models.json names the exact version, size and checksum of each file.
     /// A download that was cut off goes on where it stopped, also after the game was closed.
     /// </summary>
@@ -24,8 +24,7 @@ namespace EchoMimic
 
         private List<Part> _parts;
         private long _total, _have; // bytes
-        private volatile bool _running, _finished, _stop, _gentle, _unpacking, _failed;
-        private string _archive;
+        private volatile bool _running, _finished, _stop, _gentle;
         private volatile string _problem;
         private bool _told;
         private float _look, _hide;
@@ -54,7 +53,6 @@ namespace EchoMimic
         private void Update()
         {
             _gentle = SemiFunc.RunIsLevel();
-            if (_failed) { _failed = false; _hide = Time.unscaledTime + 30f; }
             if (_finished)
             {
                 _finished = false;
@@ -66,19 +64,24 @@ namespace EchoMimic
             _look = Time.unscaledTime + 2f;
             if (!Plugin.NoticeAnswered.Value || !(PhotonNetwork.InRoom || SemiFunc.RunIsLevel()) || !SemiFunc.IsMasterClientOrSingleplayer()) return;
             _told = true; // one look per start of the game is enough
-            _archive = VoiceEngine.NeedsProgram ? VoiceEngine.Archive : null;
-            bool models = VoiceEngine.NeedsModels && Plugin.DownloadModels.Value;
-            if (_archive == null && !models) return;
+            if (Whisper.MissingRuntime() is string file)
+            {
+                _problem = "Windows needs the Visual C++ runtime, see the log";
+                _hide = Time.unscaledTime + 30f;
+                Plugin.Log.LogWarning($"{file} is missing on this PC, so the mimic only repeats real phrases. Install the Visual C++ runtime (x64) from https://aka.ms/vs/17/release/vc_redist.x64.exe and start the game again.");
+                return;
+            }
+            if (!VoiceEngine.NeedsModels || !Plugin.DownloadModels.Value) return;
             try
             {
-                _parts = models ? Read() : new List<Part>();
+                _parts = Read();
                 _total = _parts.Sum(p => p.Size);
                 _have = _parts.Where(Has).Sum(p => p.Size);
                 long missing = _total - _have - _parts.Where(p => !Has(p) && File.Exists(p.Path + ".part")).Sum(p => new FileInfo(p.Path + ".part").Length);
                 Directory.CreateDirectory(Folder);
-                if (new DriveInfo(Path.GetPathRoot(Path.GetFullPath(Folder))).AvailableFreeSpace < missing + 700_000_000L)
+                if (new DriveInfo(Path.GetPathRoot(Path.GetFullPath(Folder))).AvailableFreeSpace < missing + 200_000_000L)
                 {
-                    _problem = $"needs {missing / 1e9 + 0.7:0.0} GB of free disk space";
+                    _problem = $"needs {missing / 1e9 + 0.2:0.0} GB of free disk space";
                     Plugin.Log.LogWarning("The voices are not set up: not enough free disk space.");
                     _hide = Time.unscaledTime + 30f;
                     return;
@@ -89,34 +92,13 @@ namespace EchoMimic
                 Plugin.Log.LogWarning("The voices can not be set up: " + e.Message);
                 return;
             }
-            if (_archive != null) Plugin.Log.LogInfo("Unpacking the voice program into " + VoiceProgram.Folder(_archive, "%LOCALAPPDATA%\\EchoMimic"));
-            _unpacking = _archive != null;
-            if (_total > 0) Plugin.Log.LogInfo($"Downloading the speech models from huggingface.co, {(_total - _have) / 1e9:0.0} GB.");
+            Plugin.Log.LogInfo($"Downloading the speech models from huggingface.co, {(_total - _have) / 1e9:0.0} GB.");
             _running = true;
             new Thread(Work) { IsBackground = true, Name = "EchoMimic download", Priority = System.Threading.ThreadPriority.BelowNormal }.Start();
         }
 
         private void Work()
         {
-            if (_archive != null)
-            {
-                try
-                {
-                    if (VoiceEngine.OnMac) Mac.Unpack(Plugin.Folder, _archive, VoiceProgram.Folder(_archive, VoiceEngine.Shared), () => _stop);
-                    else VoiceProgram.Unpack(_archive, VoiceEngine.Shared);
-                    if (_stop) return;
-                }
-                catch (Exception e)
-                {
-                    Plugin.Log.LogError("The voice program could not be unpacked, so the mimic only repeats real phrases: " + e.Message);
-                    _problem = "the voice program could not be unpacked, see the log";
-                    _failed = true;
-                    _running = false;
-                    return;
-                }
-                _unpacking = false;
-                if (VoiceEngine.OnMac) Mac.Check(Plugin.Folder, VoiceEngine.Python, Plugin.Log.LogInfo, Plugin.Log.LogWarning);
-            }
             int failures = 0;
             foreach (var part in _parts)
             {
@@ -209,8 +191,8 @@ namespace EchoMimic
         {
             if (!_running && Time.unscaledTime > _hide) return;
             long have = Interlocked.Read(ref _have);
-            string text = _problem != null ? $"EchoMimic voices: {_problem}" : _unpacking ? "EchoMimic voices: unpacking" : _running
-                ? $"EchoMimic voices: downloading {(_total > 0 ? 100.0 * have / _total : 0):0} %  ({have / 1e9:0.0} of {_total / 1e9:0.0} GB)"
+            string text = _problem != null ? $"EchoMimic voices: {_problem}" : _running
+                ? $"EchoMimic voices: downloading {100.0 * have / _total:0} %  ({have / 1e9:0.0} of {_total / 1e9:0.0} GB)"
                 : "EchoMimic voices: ready";
             float scale = Mathf.Max(1f, Screen.height / 900f);
             var style = new GUIStyle(GUI.skin.label) { fontSize = Mathf.RoundToInt(15 * scale), alignment = TextAnchor.LowerRight };

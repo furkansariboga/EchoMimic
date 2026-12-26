@@ -8,7 +8,7 @@ Then the teammate opens up into one of several monsters and hunts you.
 
 [Watch the trailer](https://github.com/furkansariboga/EchoMimic/releases/latest/download/EchoMimic-trailer.mp4) (75 seconds, recorded in the game with the first five monsters; the voices are copies of speakers from the FLEURS data set, Google, CC BY 4.0)
 
-**Status: early version (0.3.0).** It was tested on one computer in the real game, with stand-in players and recorded voices.
+**Status: early version (0.4.0).** It was tested on one computer in the real game, with stand-in players and recorded voices.
 Not tested yet: a match between several computers, a live microphone, and a Mac. Please report what goes wrong.
 
 ## The monsters
@@ -63,8 +63,7 @@ Each mimic becomes one of these by chance. All thirteen are original work.
 - **Voice.** Each player's game sends the host a sample of about 10 seconds of that player's own speech, and later a
   better one made of the cleanest phrases of the first 45 seconds. The host runs a small voice model with no internet
   connection and prepares written lines in that voice. A speech recognizer checks every line, and an unclear one is replaced by another line for the same situation.
-  When the graphics card has no free memory at first, the host looks again every minute.
-  With an NVIDIA card that has 1.4 GB of free memory the slowest part runs on the card, otherwise everything runs on the CPU.
+  Everything runs inside the game on the processor, on quiet threads that let the game go first.
 - **Real phrases.** Now and then a short phrase or a laugh from the match is kept with the situation it was said in, and
   the mimic repeats it later in a similar moment. Unclear phrases and phrases about mimics or robots are dropped.
 - **Language.** The host recognizes the language each player speaks. The mimic talks to every player in their own language,
@@ -93,18 +92,18 @@ Each mimic becomes one of these by chance. All thirteen are original work.
 
 ## Install
 
-EchoMimic is published here on GitHub only. **You want the easy way?** Take [BorrowMimic](https://thunderstore.io/c/repo/p/asilfurkan/BorrowMimic/) from Thunderstore:
-the same monsters and the same fake teammate, but it repeats what your friends really said instead of copying their voices. It installs with one click and downloads nothing.
-Use one of the two mods, not both.
+There is a lighter mod, too: [BorrowMimic](https://thunderstore.io/c/repo/p/asilfurkan/BorrowMimic/) has the same monsters and the same fake teammate,
+but it repeats what your friends really said instead of copying their voices, and it downloads nothing. Use one of the two mods, not both.
 
 **Everybody in the room** needs EchoMimic, in the same version.
 
 With a mod manager (r2modman or Thunderstore Mod Manager):
 
-1. Choose the game R.E.P.O. and a profile. In *Online*, install **BepInExPack** (by BepInEx) and [**REPOLib**](https://thunderstore.io/c/repo/p/Zehs/REPOLib/) (by Zehs).
-2. Download `asilfurkan-EchoMimic-0.3.0.zip` from the [releases page](https://github.com/furkansariboga/EchoMimic/releases/latest). Do not unpack it.
-3. *Settings > Import local mod*, select the zip, then *Import local mod* again.
-4. Press *Start modded*. The first time, a question in the main menu asks whether the mimic may imitate your voice.
+1. Choose the game R.E.P.O. and a profile. In *Online*, install **EchoMimic**. BepInExPack and REPOLib come along by themselves.
+2. Press *Start modded*. The first time, a question in the main menu asks whether the mimic may imitate your voice.
+
+With the zip from the [releases page](https://github.com/furkansariboga/EchoMimic/releases/latest): install **BepInExPack** and [**REPOLib**](https://thunderstore.io/c/repo/p/Zehs/REPOLib/) in *Online*,
+then choose *Settings > Import local mod* and select the zip. Do not unpack it.
 
 Without a mod manager:
 
@@ -115,16 +114,13 @@ Without a mod manager:
 
 To update, do the same with the new zip. To remove the mod, uninstall it (or delete that folder) and delete `%LOCALAPPDATA%\EchoMimic`.
 
-**The first time you host, the mod downloads the speech models by itself: 2 GB from huggingface.co.** A small line in the corner shows
+**The first time you host, the mod downloads the speech models by itself: 1.7 GB from huggingface.co.** A small line in the corner shows
 how far it is. You can play meanwhile; until it is done, the mimic only repeats short real phrases. A download that is cut off goes on by itself.
 Players who only join download nothing. The models are data files, checked against fixed checksums, and are kept in `%LOCALAPPDATA%\EchoMimic`.
-Every program the mod runs is inside the package: the two `runtime-…` files hold the voice program (Python and its libraries) for Windows and for Macs, and the host's game unpacks the right one into the same folder. `DownloadModels = false` turns the download off.
+The mod starts no other program: the models run inside the game with ONNX Runtime and whisper.cpp, two libraries in the package. `DownloadModels = false` turns the download off.
 
-The host needs Windows 10 or 11 (64-bit) or a Mac (see below), 3 GB of free disk space and about 2.5 GB of free memory while playing.
-
-**NVIDIA graphics card (optional).** The voice program uses the processor. To let the card help, download `EchoMimic-full-0.3.0.zip` from the
-[releases page](https://github.com/furkansariboga/EchoMimic/releases/latest), unpack it and double-click `voice/Set up voice.cmd`. It installs its own copy into
-`%LOCALAPPDATA%\EchoMimic` (about 4 GB), which the mod then prefers. Delete that folder to remove it.
+The host needs Windows 10 or 11 (64-bit), 2.5 GB of free disk space and about 3.5 GB of free memory while playing. A line takes 5 to 11 seconds on the processor;
+the mod prepares them ahead, so nobody waits. If the Visual C++ runtime is missing on the PC, the mod says so; install it from [Microsoft](https://aka.ms/vs/17/release/vc_redist.x64.exe). `CpuThreads` (4) sets how much of the processor it may use.
 
 Settings are in `BepInEx/config/asilfurkan.EchoMimic.cfg`. The host's values count for the whole room. The most important ones:
 
@@ -141,18 +137,11 @@ Settings are in `BepInEx/config/asilfurkan.EchoMimic.cfg`. The host's values cou
 
 ## Mac (Apple silicon, CrossOver)
 
-A Mac can join and host. Needs CrossOver 26 and, to host, macOS 14 or newer.
+Not tried on a real Mac yet. A Mac should be able to join; hosting may be slow, because the voice models run through the translation for Intel programs.
 
-1. Install EchoMimic with r2modman inside the CrossOver bottle, with the steps for Windows above. It is the same zip.
+1. Install EchoMimic with r2modman inside the CrossOver bottle, with the steps for Windows above.
 2. In CrossOver select the bottle, open *Wine Configuration*, tab *Libraries*, type `winhttp`, press *Add*, then *Apply*. Without this the game starts without any mods.
 3. *System Settings > Privacy & Security > Microphone*: allow CrossOver.
-4. Start the game. The first time you host, it sets up the voices by itself, as on Windows.
-
-When hosting does not work, look at `BepInEx/LogOutput.log` and `voice/mac.log`. To try the voices without the game, type `bash ` in the Mac's Terminal,
-drag `voice/check-mac.sh` from the folder of the installed mod into the window and press Enter. It speaks two lines and ends with `PASSED`.
-The voice program runs on macOS itself, uses only the processor and rests between lines so a MacBook Air stays cooler.
-
-The Mac part has not been tried on a real Mac yet.
 
 ## Privacy
 
@@ -183,7 +172,8 @@ This repository contains no game files, no files from other mods and no recordin
 - The monsters in `forms` (models, movements, textures and sounds) are original work, generated by our own scripts.
 - [Chatterbox Multilingual](https://github.com/resemble-ai/chatterbox) by Resemble AI (MIT), version 3, ONNX version by [Masterx](https://huggingface.co/Masterx/chatterbox-multilingual-v3-ONNX).
 - The disguise is made at run time from the game that is installed on your PC.
-- [faster-whisper](https://github.com/SYSTRAN/faster-whisper) (MIT) with OpenAI's Whisper small model.
-- What the voice program contains is listed in [voice/licences](https://github.com/furkansariboga/EchoMimic/tree/main/voice/licences).
-- The code, models, textures and sounds were made with the help of AI tools.
+- [whisper.cpp](https://github.com/ggml-org/whisper.cpp) (MIT) with OpenAI's Whisper small model, and [ONNX Runtime](https://github.com/microsoft/onnxruntime) by Microsoft (MIT).
+- What the package and the download contain is listed in [voice/licences](https://github.com/furkansariboga/EchoMimic/tree/main/voice/licences).
+- **AI disclosure:** the code, the texts, the monsters (models, textures, sounds) and the pictures were made with the help of generative AI: Claude Code by Anthropic.
+  In the game, two AI models run on the host's PC: Chatterbox makes the copied voice and Whisper writes down what is said. Nothing goes to an online AI service.
 - REPOLib by Zehs, BepInEx, HarmonyX.
